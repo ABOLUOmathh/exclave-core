@@ -36,9 +36,9 @@ type DefaultDialerClient struct {
 	transportConfig *Config
 	client          *http.Client
 	closed          atomic.Bool
-	httpVersion     uint8
+	httpVersion     httpVersion
 	// pool of net.Conn, created using dialUploadConn
-	uploadRawPool  *sync.Pool
+	uploadRawPool  atomic.Pointer[sync.Pool]
 	dialUploadConn func(ctxInner context.Context) (net.Conn, error)
 }
 
@@ -48,6 +48,7 @@ func (c *DefaultDialerClient) IsClosed() bool {
 
 func (c *DefaultDialerClient) close() {
 	c.closed.Store(true)
+	c.uploadRawPool.CompareAndSwap(nil, &sync.Pool{})
 	switch transport := c.client.Transport.(type) {
 	case *http3.Transport:
 		transport.Close()
@@ -55,6 +56,10 @@ func (c *DefaultDialerClient) close() {
 		transport.Close()
 	case *http2.Transport:
 		transport.CloseIdleConnections()
+	case *http.Transport:
+		transport.CloseIdleConnections()
+	case *alpnTransport:
+		transport.close()
 	default:
 		c.client.CloseIdleConnections()
 	}
@@ -123,7 +128,18 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url, sessionId, se
 	}
 	c.transportConfig.FillPacketRequest(req, sessionId, seqStr, payload)
 
-	if c.httpVersion != 1 {
+	isH1 := false
+	if c.httpVersion == httpVersionAuto {
+		t := c.client.Transport.(*alpnTransport)
+		t.mu.Lock()
+		h2SupportState := t.h2SupportState
+		t.mu.Unlock()
+		isH1 = h2SupportState == h2Unsupported // if h2SupportState is h2SupportUnknown, just use c.client.Do(req)
+	} else {
+		isH1 = c.httpVersion == httpVersion1
+	}
+
+	if !isH1 {
 		resp, err := c.client.Do(req)
 		if err != nil {
 			c.close()
@@ -147,9 +163,10 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url, sessionId, se
 
 		var uploadConn any
 		var h1UploadConn *H1Conn
+		uploadRawPool := c.uploadRawPool.Load()
 
 		for {
-			uploadConn = c.uploadRawPool.Get()
+			uploadConn = uploadRawPool.Get()
 			newConnection := uploadConn == nil
 			if newConnection {
 				newConn, err := c.dialUploadConn(context.WithoutCancel(ctx))
@@ -189,7 +206,7 @@ func (c *DefaultDialerClient) PostPacket(ctx context.Context, url, sessionId, se
 			}
 		}
 
-		c.uploadRawPool.Put(uploadConn)
+		uploadRawPool.Put(uploadConn)
 	}
 
 	return nil

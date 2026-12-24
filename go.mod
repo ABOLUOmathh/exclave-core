@@ -1,6 +1,6 @@
 module github.com/exclavenetwork/exclave-core/v5
 
-go 1.27
+go 1.27.4
 
 require (
 	github.com/adrg/xdg v0.5.3
@@ -9,24 +9,24 @@ require (
 	github.com/apernet/quic-go v0.65.1-0.20261109005002-2895f039137a
 	github.com/dgryski/go-camellia v0.0.0-20191119043421-69a8a13fb23d
 	github.com/enfein/mieru/v3 v3.41.0
-	github.com/exclavenetwork/hysteria/core/v2 v2.14.0-2
-	github.com/exclavenetwork/hysteria/extras/v2 v2.14.0-2
-	github.com/exclavenetwork/reality v0.0.0-20261214143603-87e30179ff30
+	github.com/exclavenetwork/hysteria/core/v2 v2.14.1-1
+	github.com/exclavenetwork/hysteria/extras/v2 v2.14.1-1
+	github.com/exclavenetwork/reality v0.0.0-20261216062633-b7cde70246ae
 	github.com/exclavenetwork/sing-juicity v0.3.3
-	github.com/exclavenetwork/sing-shadowquic v0.0.0-20261210203319-0e16fb9af0fd
+	github.com/exclavenetwork/sing-shadowquic v0.0.0-20261221061334-c5c5f826f6ea
 	github.com/golang-collections/go-datastructures v0.0.0-20150211160725-59788d5eb259
 	github.com/golang/protobuf v1.5.4
 	github.com/google/go-cmp v0.7.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/miekg/dns v1.1.74
 	github.com/pires/go-proxyproto v0.16.0
-	github.com/quic-go/quic-go v0.66.0
+	github.com/quic-go/quic-go v0.67.0
 	github.com/refraction-networking/utls v1.8.3-0.20261118233537-360383f893fb
-	github.com/sagernet/sing v0.9.7-0.20261214002419-ed0a126fcbb2
-	github.com/sagernet/sing-mux v0.3.10-0.20261130041420-bc4e03cf6f04
-	github.com/sagernet/sing-quic v0.7.2-0.20261207120018-a512d1004402
-	github.com/sagernet/sing-shadowsocks v0.2.9-0.20261114055504-854fa8eed597
-	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6
+	github.com/sagernet/sing v0.9.7-0.20261215065025-7151e5119da6
+	github.com/sagernet/sing-mux v0.3.10-0.20261222105445-e0956bd0503b
+	github.com/sagernet/sing-quic v0.7.2-0.20261222105445-4e091c605615
+	github.com/sagernet/sing-shadowsocks v0.2.9-0.20261222105445-c2a6315dad87
+	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6
 	github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496
 	github.com/seiflotfy/cuckoofilter v0.0.0-20240715131351-a2f2c23f1771
 	github.com/stretchr/testify v1.12.1
@@ -36,14 +36,14 @@ require (
 	github.com/yosida95/uritemplate/v3 v3.0.2
 	go.uber.org/mock v0.6.0
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
 	golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
-	gvisor.dev/gvisor v0.0.0-20250503011706-39ed1f5ac29c
+	gvisor.dev/gvisor v0.0.0-20261222234450-bfa7da1ba69b
 	h12.io/socks v1.0.3
 	lukechampine.com/blake3 v1.5.3
 )
@@ -53,7 +53,7 @@ replace github.com/apernet/quic-go => github.com/exclavenetwork/apernet-quic-go 
 
 require (
 	github.com/andybalholm/brotli v1.3.0 // indirect
-	github.com/dgryski/go-metro v0.0.0-20261008173524-5059e0b1da03 // indirect
+	github.com/dgryski/go-metro v0.0.0-20261221200824-6a3bdc26b9cd // indirect
 	github.com/gofrs/uuid/v5 v5.5.1 // indirect
 	github.com/google/btree v1.1.3 // indirect
 	github.com/hashicorp/yamux v0.1.2 // indirect
@@ -69,11 +69,11 @@ require (
 	github.com/sagernet/quic-go v0.66.0-sing-box-mod.1 // indirect
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1 // indirect
 	github.com/xtaci/smux v1.5.63 // indirect
-	github.com/xtaci/xlib-go v1.0.8 // indirect
+	github.com/xtaci/xlib-go v1.0.9 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/exp v0.0.0-20250911091902-df9299821621 // indirect
+	golang.org/x/exp v0.0.0-20261221221335-b60be12c2001 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261221170044-6871568f69e5 // indirect
 )

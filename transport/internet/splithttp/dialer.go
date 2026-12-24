@@ -125,23 +125,44 @@ func getHTTPClient(ctx context.Context, dest net.Destination, streamSettings *in
 	return xmuxClient.XmuxConn.(DialerClient), xmuxClient, nil
 }
 
-func decideHTTPVersion(tlsConfig *tls.Config, realityConfig *reality.Config) uint8 {
+type httpVersion uint8
+
+const (
+	httpVersionAuto = iota
+	httpVersion1
+	httpVersion2
+	httpVersion3
+)
+
+func decideHTTPVersion(tlsConfig *tls.Config, realityConfig *reality.Config) httpVersion {
 	if realityConfig != nil {
-		return 2
+		return httpVersion2
 	}
 	if tlsConfig == nil {
-		return 1
+		return httpVersion1
 	}
-	if len(tlsConfig.NextProtocol) != 1 {
-		return 2
+	if len(tlsConfig.NextProtocol) == 1 {
+		switch tlsConfig.NextProtocol[0] {
+		case "http/1.1":
+			return httpVersion1
+		case "h3":
+			return httpVersion3
+		}
 	}
-	if tlsConfig.NextProtocol[0] == "http/1.1" {
-		return 1
+	return httpVersionAuto
+}
+
+func httpVersionName(version httpVersion) string {
+	switch version {
+	case httpVersion1:
+		return "1.1"
+	case httpVersion2:
+		return "2"
+	case httpVersion3:
+		return "3"
+	default:
+		return "auto"
 	}
-	if tlsConfig.NextProtocol[0] == "h3" {
-		return 3
-	}
-	return 2
 }
 
 func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings *internet.MemoryStreamConfig) DialerClient {
@@ -157,7 +178,7 @@ func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings 
 	}
 
 	httpVersion := decideHTTPVersion(tlsConfig, realityConfig)
-	if httpVersion == 3 {
+	if httpVersion == httpVersion3 {
 		dest.Network = net.Network_UDP // better to keep this line
 	}
 
@@ -181,7 +202,7 @@ func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings 
 	var transport http.RoundTripper
 
 	switch httpVersion {
-	case 3:
+	case httpVersion3:
 		if streamSettings.ProtocolSettings.(*Config).ChromeParrot {
 			transport = &uhttp3.Transport{
 				QUICConfig: &uquic.Config{
@@ -259,8 +280,13 @@ func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings 
 					quicConn, err := tr.DialEarly(detachedCtx, rawConn.RemoteAddr(), tlsCfg, cfg)
 					if err != nil {
 						rawConn.Close()
+						tr.Close()
 						return nil, err
 					}
+					context.AfterFunc(quicConn.Context(), func() {
+						rawConn.Close()
+						tr.Close()
+					})
 					return quicConn, nil
 				},
 			}
@@ -302,7 +328,7 @@ func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings 
 				},
 			}
 		}
-	case 2:
+	case httpVersion2:
 		transport = &http2.Transport{
 			DialTLSContext: func(ctxInner context.Context, network string, addr string, cfg *gotls.Config) (net.Conn, error) {
 				return dialContext(ctxInner)
@@ -310,7 +336,7 @@ func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings 
 			IdleConnTimeout: connIdleTimeout,
 			ReadIdleTimeout: h2KeepalivePeriod,
 		}
-	default:
+	case httpVersion1:
 		httpDialContext := func(ctxInner context.Context, network string, addr string) (net.Conn, error) {
 			return dialContext(ctxInner)
 		}
@@ -322,6 +348,10 @@ func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings 
 			// http.Client and our custom dial context.
 			DisableKeepAlives: true,
 		}
+	case httpVersionAuto:
+		transport = newALPNTransport(dialContext)
+	default:
+		panic("invalid")
 	}
 
 	client := &DefaultDialerClient{
@@ -330,8 +360,10 @@ func createHTTPClient(ctx context.Context, dest net.Destination, streamSettings 
 			Transport: transport,
 		},
 		httpVersion:    httpVersion,
-		uploadRawPool:  &sync.Pool{},
 		dialUploadConn: dialContext,
+	}
+	if httpVersion == httpVersionAuto || httpVersion == httpVersion1 {
+		client.uploadRawPool.Store(&sync.Pool{})
 	}
 
 	return client
@@ -354,7 +386,7 @@ func Dial(ctx context.Context, dest net.Destination, streamSettings *internet.Me
 	}
 
 	httpVersion := decideHTTPVersion(tlsConfig, realityConfig)
-	if httpVersion == 3 {
+	if httpVersion == httpVersion3 {
 		dest.Network = net.Network_UDP
 	}
 
@@ -412,7 +444,7 @@ func Dial(ctx context.Context, dest net.Destination, streamSettings *internet.Me
 		}
 	}
 
-	newError(fmt.Sprintf("XHTTP is dialing to %s, mode %s, HTTP version %d, host %s", dest, mode, httpVersion, requestURL.Host)).AtInfo().WriteToLog(session.ExportIDToError(ctx))
+	newError(fmt.Sprintf("XHTTP is dialing to %s, mode %s, HTTP version %s, host %s", dest, mode, httpVersionName(httpVersion), requestURL.Host)).AtInfo().WriteToLog(session.ExportIDToError(ctx))
 
 	requestURLForDownload := requestURL
 	httpClientForDownload := httpClient
@@ -441,7 +473,7 @@ func Dial(ctx context.Context, dest net.Destination, streamSettings *internet.Me
 			realityConfigForDownload = cfg
 		}
 		httpVersionForDownload := decideHTTPVersion(tlsConfigForDownload, realityConfigForDownload)
-		if httpVersionForDownload == 3 {
+		if httpVersionForDownload == httpVersion3 {
 			destForDownload.Network = net.Network_UDP
 		}
 		if tlsConfigForDownload != nil || realityConfigForDownload != nil {
@@ -476,7 +508,7 @@ func Dial(ctx context.Context, dest net.Destination, streamSettings *internet.Me
 		if err != nil {
 			return nil, err
 		}
-		newError(fmt.Sprintf("XHTTP is downloading from %s, mode %s, HTTP version %d, host %s", destForDownload, "stream-down", httpVersionForDownload, requestURLForDownload.Host)).AtInfo().WriteToLog(session.ExportIDToError(ctx))
+		newError(fmt.Sprintf("XHTTP is downloading from %s, mode %s, HTTP version %s, host %s", destForDownload, "stream-down", httpVersionName(httpVersionForDownload), requestURLForDownload.Host)).AtInfo().WriteToLog(session.ExportIDToError(ctx))
 	}
 
 	if xmuxClient != nil {
